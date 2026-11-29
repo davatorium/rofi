@@ -18,3 +18,5 @@ core
 *.unc-backup.md5~
 
 subprojects/.wraplock
+
+*.orig
