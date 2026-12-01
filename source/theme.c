@@ -304,7 +304,7 @@ static void rofi_theme_print_distance_unit(RofiDistanceUnit *unit) {
 
   if (unit->modtype == ROFI_DISTANCE_MODIFIER_NONE) {
     if (unit->type == ROFI_PU_PX) {
-      printf("%upx ", (unsigned int)unit->distance);
+      printf("%dpx ", (int)unit->distance);
     } else if (unit->type == ROFI_PU_MM) {
       printf_double(unit->distance);
       fputs("mm ", stdout);
