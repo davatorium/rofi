@@ -1606,8 +1606,6 @@ char *helper_get_theme_path(const char *file, const char **ext,
     }
   }
   if (ext_found) {
-    filename = rofi_expand_path(file);
-
     char *retv = helper_get_theme_path_check_file(filename, parent_file);
     if (retv) {
       g_free(filename);
