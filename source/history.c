@@ -55,7 +55,7 @@ static int __element_sort_func(const void *ea, const void *eb,
   return b->index - a->index;
 }
 
-static void __history_write_element_list(FILE *fd, _element **list,
+static void __history_write_element_list(GString *str, _element **list,
                                          unsigned int length) {
   if (list == NULL || length == 0) {
     return;
@@ -73,8 +73,23 @@ static void __history_write_element_list(FILE *fd, _element **list,
 
   // Write out entries.
   for (unsigned int iter = 0; iter < length; iter++) {
-    fprintf(fd, "%ld %s\n", list[iter]->index - min_value, list[iter]->name);
+    g_string_append_printf(str, "%ld %s\n", list[iter]->index - min_value,
+                           list[iter]->name);
   }
+}
+
+static void __history_write_file(const char *filename, _element **list,
+                                 unsigned int length) {
+  GString *str = g_string_new(NULL);
+  __history_write_element_list(str, list, length);
+  // Write to a temporary file and rename it, so a failed write (e.g. a full
+  // disk) leaves the old history in place.
+  GError *error = NULL;
+  if (!g_file_set_contents(filename, str->str, str->len, &error)) {
+    g_warning("Failed to write history file: %s", error->message);
+    g_error_free(error);
+  }
+  g_string_free(str, TRUE);
 }
 
 static char **__history_get_element_list_fields(FILE *fd,
@@ -241,17 +256,8 @@ void history_set(const char *filename, const char *entry) {
     }
   }
 
-  fd = fopen(filename, "w");
-  if (fd == NULL) {
-    g_warning("Failed to open file: %s", g_strerror(errno));
-  } else {
-    // Write list.
-    __history_write_element_list(fd, list, length);
-    // Close file, if fails let user know on stderr.
-    if (fclose(fd) != 0) {
-      g_warning("Failed to close history file: %s", g_strerror(errno));
-    }
-  }
+  // Write list.
+  __history_write_file(filename, list, length);
   // Free the list.
   for (unsigned int iter = 0; iter < length; iter++) {
     g_free(list[iter]->name);
@@ -300,18 +306,8 @@ void history_remove(const char *filename, const char *entry) {
     list[length - 1] = NULL;
     length--;
 
-    fd = g_fopen(filename, "w");
-    // Clear list.
-    if (fd != NULL) {
-      // Write list.
-      __history_write_element_list(fd, list, length);
-      // Close file, if fails let user know on stderr.
-      if (fclose(fd) != 0) {
-        g_warning("Failed to close history file: %s", g_strerror(errno));
-      }
-    } else {
-      g_warning("Failed to open file: %s", g_strerror(errno));
-    }
+    // Write list.
+    __history_write_file(filename, list, length);
   }
 
   // Free the list.
