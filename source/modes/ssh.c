@@ -120,6 +120,23 @@ static int execshssh(const SshEntry *entry) {
 }
 
 /**
+ * @param entry The host to get the history line for
+ *
+ * Create the line used to store the host in the history file.
+ * Format: hostname, port and aliases separated by \x1F.
+ *
+ * @returns a newly allocated string, free with g_free.
+ */
+static char *ssh_entry_to_history(const SshEntry *entry) {
+  GString *str = g_string_new(entry->hostname);
+  g_string_append_printf(str, "\x1F%d", entry->port);
+  for (int x = 0; entry->aliases && entry->aliases[x]; x++) {
+    g_string_append_printf(str, "\x1F%s", entry->aliases[x]);
+  }
+  return g_string_free(str, FALSE);
+}
+
+/**
  * @param entry The host to connect too
  *
  * SSH into the selected host, if successful update history.
@@ -137,27 +154,29 @@ static void exec_ssh(const SshEntry *entry) {
   //  It is allowed to be a bit slower.
   char *path = g_build_filename(cache_dir, SSH_CACHE_FILE, NULL);
   // TODO update.
-  GString *str = g_string_new(entry->hostname);
-  g_string_append_printf(str, "\x1F%d", entry->port);
-  for (int x = 0; entry->aliases && entry->aliases[x]; x++) {
-    g_string_append_printf(str, "\x1F%s", entry->aliases[x]);
-  }
-  history_set(path, str->str);
-  g_string_free(str, TRUE);
+  char *line = ssh_entry_to_history(entry);
+  history_set(path, line);
+  g_free(line);
   g_free(path);
 }
 
 /**
- * @param host The host to remove from history
+ * @param entry The host to remove from history
  *
  * Remove host from history.
  */
-static void delete_ssh(const char *host) {
-  if (!host || !host[0]) {
+static void delete_ssh(const SshEntry *entry) {
+  if (!(entry->hostname) || !(entry->hostname[0])) {
     return;
   }
   char *path = g_build_filename(cache_dir, SSH_CACHE_FILE, NULL);
-  history_remove(path, host);
+  char *line = ssh_entry_to_history(entry);
+  history_remove(path, line);
+  g_free(line);
+  if (entry->port == 0) {
+    // Older versions stored hosts without a port as just the hostname.
+    history_remove(path, entry->hostname);
+  }
   g_free(path);
 }
 
@@ -635,7 +654,7 @@ static ModeMode ssh_mode_result(Mode *sw, int mretv, char **input,
     exec_ssh(&entry);
   } else if ((mretv & MENU_ENTRY_DELETE) &&
              rmpd->hosts_list[selected_line].hostname) {
-    delete_ssh(rmpd->hosts_list[selected_line].hostname);
+    delete_ssh(&(rmpd->hosts_list[selected_line]));
     // Stay
     retv = RELOAD_DIALOG;
     ssh_mode_destroy(sw);
