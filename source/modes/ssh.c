@@ -123,7 +123,7 @@ static int execshssh(const SshEntry *entry) {
  * @param entry The host to get the history line for
  *
  * Create the line used to store the host in the history file.
- * Format: hostname, port and aliases separated by \x1F.
+ * Format: hostname, port and aliases separated by 0x1F.
  *
  * @returns a newly allocated string, free with g_free.
  */
