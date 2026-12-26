@@ -290,12 +290,13 @@ static void scan_dir(FileBrowserModePrivateData *pd, GFile *path) {
                   g_free(f->name);
                   g_free(f);
                   f = NULL;
-                  // resolve the symlink.
-                  char *sym = g_file_read_link(new_full_path, NULL);
+                  // Resolve the symlink. The target can be relative to the
+                  // directory that holds the link.
+                  char *sym = realpath(new_full_path, NULL);
                   if (sym) {
                     GFile *dirp = g_file_new_for_path(sym);
                     g_queue_push_tail(dirs_to_scan, dirp);
-                    g_free(sym);
+                    free(sym);
                   }
                   g_free(new_full_path);
                   break;
