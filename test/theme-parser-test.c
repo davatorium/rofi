@@ -1199,6 +1199,21 @@ START_TEST(test_properties_string) {
   ck_assert_int_eq(g_utf8_collate(str, "blaat€"), 0);
 }
 END_TEST
+START_TEST(test_properties_string_dump) {
+  widget wid;
+  wid.name = "blaat";
+  wid.state = NULL;
+  rofi_theme_parse_string(
+      "* { font: \"C:\\\\temp\\\\new €\";\ntest: \"a\\nb\\tc\"; }");
+  theme_parser_reparse_dump();
+  const char *str = rofi_theme_get_string(&wid, "font", NULL);
+  ck_assert_ptr_nonnull(str);
+  ck_assert_str_eq(str, "C:\\temp\\new €");
+  const char *str2 = rofi_theme_get_string(&wid, "test", NULL);
+  ck_assert_ptr_nonnull(str2);
+  ck_assert_str_eq(str2, "a\nb\tc");
+}
+END_TEST
 START_TEST(test_properties_double) {
   widget wid;
   wid.name = "blaat";
@@ -1918,6 +1933,7 @@ static Suite *theme_parser_suite(void) {
     tcase_add_checked_fixture(tc_prop_string, theme_parser_setup,
                               theme_parser_teardown);
     tcase_add_test(tc_prop_string, test_properties_string);
+    tcase_add_test(tc_prop_string, test_properties_string_dump);
     tcase_add_test(tc_prop_string, test_properties_string_escape);
     suite_add_tcase(s, tc_prop_string);
   }
