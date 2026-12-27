@@ -366,19 +366,32 @@ void rofi_view_set_active(RofiViewState *state) {
   rofi_view_queue_redraw();
 }
 
+/**
+ * @param state The rofi view state
+ * @param selected The position in the filtered list [out]
+ *
+ * Find the position of #RofiViewState::selected_line in the filtered list.
+ *
+ * @returns TRUE if the line is in the filtered list.
+ */
+static gboolean rofi_view_find_selected_line(const RofiViewState *state,
+                                             unsigned int *selected) {
+  for (unsigned int i = 0;
+       state->selected_line < UINT32_MAX && i < state->filtered_lines; i++) {
+    if (state->line_map[i] == state->selected_line) {
+      *selected = i;
+      return TRUE;
+    }
+  }
+  return FALSE;
+}
+
 void rofi_view_set_selected_line(RofiViewState *state,
                                  unsigned int selected_line) {
   state->selected_line = selected_line;
-  // Find the line.
+  state->selection_requested = TRUE;
   unsigned int selected = 0;
-  for (unsigned int i = 0; ((state->selected_line)) < UINT32_MAX && !selected &&
-                           i < state->filtered_lines;
-       i++) {
-    if (state->line_map[i] == (state->selected_line)) {
-      selected = i;
-      break;
-    }
-  }
+  rofi_view_find_selected_line(state, &selected);
   listview_set_selected(state->list_view, selected);
 #ifdef ENABLE_XCB
   if (config.backend == DISPLAY_XCB) {
@@ -1002,6 +1015,8 @@ static void rofi_view_refilter_force(RofiViewState *state) {
 void process_result(RofiViewState *state);
 void rofi_view_finalize(RofiViewState *state) {
   if (state && state->finalize != NULL) {
+    // Forget requests made before this result, like the initial selection.
+    state->selection_requested = FALSE;
     state->finalize(state);
   }
 }
@@ -2170,6 +2185,15 @@ void rofi_view_switch_mode(RofiViewState *state, Mode *mode) {
   state->reload = TRUE;
   state->refilter = TRUE;
   rofi_view_refilter_force(state);
+  if (state->selection_requested) {
+    // The mode selected a line before its new entries were loaded, so the line
+    // was looked up in the old list. Look it up again.
+    unsigned int selected = 0;
+    if (rofi_view_find_selected_line(state, &selected)) {
+      listview_set_selected(state->list_view, selected);
+    }
+    state->selection_requested = FALSE;
+  }
   rofi_view_update(state, TRUE);
 }
 
