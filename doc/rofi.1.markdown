@@ -377,6 +377,7 @@ Currently, the following methods are supported:
 - **glob**: match a glob pattern
 - **fuzzy**: do a fuzzy match
 - **prefix**: match prefix
+- **all**: keep every entry. Use with `-sort` to rank entries without filtering.
 
 Default: *normal*
 

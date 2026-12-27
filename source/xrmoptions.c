@@ -455,7 +455,7 @@ static XrmOption xrmOptions[] = {
         "matching",
         {.str = &config.matching},
         NULL,
-        "Set the matching algorithm. (normal, regex, glob, fuzzy, prefix)",
+        "Set the matching algorithm. (normal, regex, glob, fuzzy, prefix, all)",
     },
     {
         xrm_Boolean,

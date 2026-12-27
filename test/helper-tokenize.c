@@ -83,6 +83,17 @@ void display_startup_notification(
     G_GNUC_UNUSED gpointer *user_data) {}
 START_TEST(test_tokenizer_free) { helper_tokenize_free(NULL); }
 END_TEST
+START_TEST(test_tokenizer_match_all) {
+  config.matching_method = MM_ALL;
+  rofi_int_matcher **tokens = helper_tokenize("noot", FALSE);
+
+  ck_assert_int_eq(helper_token_match(tokens, "aap noot mies"), TRUE);
+  ck_assert_int_eq(helper_token_match(tokens, "aap mies"), TRUE);
+
+  helper_tokenize_free(tokens);
+}
+END_TEST
+
 START_TEST(test_tokenizer_match_normal_single_ci) {
   config.matching_method = MM_NORMAL;
   rofi_int_matcher **tokens = helper_tokenize("noot", FALSE);
@@ -397,6 +408,7 @@ static Suite *helper_tokenizer_suite(void) {
     TCase *tc_core;
     tc_core = tcase_create("Core");
     tcase_add_test(tc_core, test_tokenizer_free);
+    tcase_add_test(tc_core, test_tokenizer_match_all);
     suite_add_tcase(s, tc_core);
   }
   {

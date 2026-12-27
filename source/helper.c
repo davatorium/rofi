@@ -55,7 +55,7 @@
 #include <unistd.h>
 
 const char *const MatchingMethodStr[MM_NUM_MATCHERS] = {
-    "Normal", "Regex", "Glob", "Fuzzy", "Prefix"};
+    "Normal", "Regex", "Glob", "Fuzzy", "Prefix", "All"};
 
 static int MatchingMethodEnabled[MM_NUM_MATCHERS] = {
     MM_NORMAL,
@@ -284,7 +284,7 @@ static rofi_int_matcher *create_regex(const char *input, int case_sensitive) {
   return rv;
 }
 rofi_int_matcher **helper_tokenize(const char *input, int case_sensitive) {
-  if (input == NULL) {
+  if (input == NULL || config.matching_method == MM_ALL) {
     return NULL;
   }
   size_t len = strlen(input);
@@ -720,7 +720,7 @@ int config_sanity_check(void) {
           g_string_append_printf(msg,
                                  "\t<b>config.matching</b>=%s is not a valid "
                                  "matching strategy.\nValid options are: glob, "
-                                 "regex, fuzzy, prefix or normal.\n",
+                                 "regex, fuzzy, prefix, all or normal.\n",
                                  *str);
           found_error = 1;
         }
