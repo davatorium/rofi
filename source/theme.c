@@ -447,13 +447,9 @@ static void int_rofi_theme_print_property(Property *p) {
   case P_INTEGER:
     printf("%d", p->value.i);
     break;
-  case P_DOUBLE: {
-    char sign = (p->value.f < 0);
-    int top = (int)fabs(p->value.f);
-    int bottom = (fabs(fmod(p->value.f, 1.0))) * 100;
-    printf("%s%d.%02d", sign ? "-" : "", top, bottom);
+  case P_DOUBLE:
+    printf_double(p->value.f);
     break;
-  }
   case P_BOOLEAN:
     printf("%s", p->value.b ? "true" : "false");
     break;
