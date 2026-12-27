@@ -125,6 +125,12 @@ static ThemeColor hsl_to_rgb ( double h, double s, double l )
 }
 static ThemeColor hwb_to_rgb ( double h, double w, double b )
 {
+    if ( w + b >= 1.0 ) {
+        ThemeColor gray;
+        gray.alpha = 1.0;
+        gray.red = gray.green = gray.blue = w / ( w + b );
+        return gray;
+    }
     ThemeColor retv = hsl_to_rgb ( h, 1.0, 0.5);
     retv.red   *= ( 1. - w - b );
     retv.red   += w;
