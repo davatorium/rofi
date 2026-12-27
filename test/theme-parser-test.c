@@ -39,6 +39,7 @@
 #include <locale.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include <check.h>
 
@@ -118,6 +119,29 @@ void rofi_add_warning_message(GString *msg) {
 }
 
 static void theme_parser_setup(void) { error = 0; }
+static void theme_parser_reparse_dump(void) {
+  fflush(stdout);
+  FILE *tmp = tmpfile();
+  ck_assert_ptr_nonnull(tmp);
+  int saved = dup(STDOUT_FILENO);
+  dup2(fileno(tmp), STDOUT_FILENO);
+  rofi_theme_print(rofi_theme);
+  fflush(stdout);
+  dup2(saved, STDOUT_FILENO);
+  close(saved);
+  GString *dump = g_string_new(NULL);
+  char buf[1024];
+  size_t n;
+  rewind(tmp);
+  while ((n = fread(buf, 1, sizeof(buf), tmp)) > 0) {
+    g_string_append_len(dump, buf, n);
+  }
+  fclose(tmp);
+  rofi_theme_free(rofi_theme);
+  rofi_theme = NULL;
+  rofi_theme_parse_string(dump->str);
+  g_string_free(dump, TRUE);
+}
 static void theme_parser_teardown(void) {
   ck_assert_ptr_null(error_msg);
   ck_assert_int_eq(error, 0);
@@ -1155,6 +1179,21 @@ START_TEST(test_properties_string) {
   ck_assert_int_eq(g_utf8_collate(str, "blaat€"), 0);
 }
 END_TEST
+START_TEST(test_properties_string_dump) {
+  widget wid;
+  wid.name = "blaat";
+  wid.state = NULL;
+  rofi_theme_parse_string(
+      "* { font: \"C:\\\\temp\\\\new €\";\ntest: \"a\\nb\\tc\"; }");
+  theme_parser_reparse_dump();
+  const char *str = rofi_theme_get_string(&wid, "font", NULL);
+  ck_assert_ptr_nonnull(str);
+  ck_assert_str_eq(str, "C:\\temp\\new €");
+  const char *str2 = rofi_theme_get_string(&wid, "test", NULL);
+  ck_assert_ptr_nonnull(str2);
+  ck_assert_str_eq(str2, "a\nb\tc");
+}
+END_TEST
 START_TEST(test_properties_double) {
   widget wid;
   wid.name = "blaat";
@@ -1861,6 +1900,7 @@ static Suite *theme_parser_suite(void) {
     tcase_add_checked_fixture(tc_prop_string, theme_parser_setup,
                               theme_parser_teardown);
     tcase_add_test(tc_prop_string, test_properties_string);
+    tcase_add_test(tc_prop_string, test_properties_string_dump);
     tcase_add_test(tc_prop_string, test_properties_string_escape);
     suite_add_tcase(s, tc_prop_string);
   }

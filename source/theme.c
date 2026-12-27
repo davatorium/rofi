@@ -441,9 +441,17 @@ static void int_rofi_theme_print_property(Property *p) {
     }
     break;
   }
-  case P_STRING:
-    printf("\"%s\"", p->value.s);
+  case P_STRING: {
+    char utf8[129];
+    for (int i = 0; i < 128; i++) {
+      utf8[i] = (char)(0x80 + i);
+    }
+    utf8[128] = '\0';
+    char *esc = g_strescape(p->value.s, utf8);
+    printf("\"%s\"", esc);
+    g_free(esc);
     break;
+  }
   case P_INTEGER:
     printf("%d", p->value.i);
     break;
