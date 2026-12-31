@@ -150,15 +150,53 @@ static int rofi_get_offset_px(RofiViewState *state, RofiOrientation ori) {
   return distance_get_pixel(offset, ori);
 }
 
+static int rofi_get_anchor(RofiViewState *state) {
+  return rofi_theme_get_position(WIDGET(state->main_window), "anchor",
+                                 rofi_get_location(state));
+}
+
+/**
+ * Get the start of the menu along one axis, so that the anchor position on the
+ * menu ends up at the location on the monitor.
+ */
+static int align_axis(int monitor_size, int menu_size, int location, int anchor,
+                      int start, int end) {
+  int monitor_pos = (location & start) ? 0
+                    : (location & end) ? 2 * monitor_size
+                                       : monitor_size;
+  int menu_pos = (anchor & start) ? 0
+                 : (anchor & end) ? 2 * menu_size
+                                  : menu_size;
+  return (monitor_pos - menu_pos) / 2;
+}
+
 static void window_update_size_normal(RofiViewState *state, int offset_x,
                                       int offset_y) {
+  int loc = rofi_get_location(state);
+  int anchor = rofi_get_anchor(state);
+
   WlState.surface_width = state->width;
   WlState.surface_height = state->height;
   WlState.menu_x = 0;
   WlState.menu_y = 0;
 
+  if (anchor != loc) {
+    int monitor_width = 0;
+    int monitor_height = 0;
+    wayland_rofi_view_get_current_monitor(&monitor_width, &monitor_height);
+
+    // The compositor can only align matching edges, so place it ourselves.
+    if (monitor_width > 0 && monitor_height > 0) {
+      offset_x += align_axis(monitor_width, state->width, loc, anchor, WL_WEST,
+                             WL_EAST);
+      offset_y += align_axis(monitor_height, state->height, loc, anchor,
+                             WL_NORTH, WL_SOUTH);
+      loc = WL_NORTH_WEST;
+    }
+  }
+
   display_set_surface_dimensions(state->width, state->height, offset_x,
-                                 offset_y, rofi_get_location(state));
+                                 offset_y, loc);
 }
 
 static void window_update_size_with_outside_click(RofiViewState *state,
@@ -166,6 +204,7 @@ static void window_update_size_with_outside_click(RofiViewState *state,
   int screen_width = 0;
   int screen_height = 0;
   int loc = rofi_get_location(state);
+  int anchor = rofi_get_anchor(state);
 
   wayland_rofi_view_get_current_monitor(&screen_width, &screen_height);
 
@@ -177,51 +216,12 @@ static void window_update_size_with_outside_click(RofiViewState *state,
   WlState.surface_width = screen_width;
   WlState.surface_height = screen_height;
 
-  switch (loc) {
-  case WL_NORTH_WEST:
-    WlState.menu_x = offset_x;
-    WlState.menu_y = offset_y;
-    break;
-  case WL_NORTH:
-    WlState.menu_x =
-        (WlState.surface_width - WlState.menu_width) / 2 + offset_x;
-    WlState.menu_y = offset_y;
-    break;
-  case WL_NORTH_EAST:
-    WlState.menu_x = WlState.surface_width - WlState.menu_width + offset_x;
-    WlState.menu_y = offset_y;
-    break;
-  case WL_EAST:
-    WlState.menu_x = WlState.surface_width - WlState.menu_width + offset_x;
-    WlState.menu_y =
-        (WlState.surface_height - WlState.menu_height) / 2 + offset_y;
-    break;
-  case WL_SOUTH_EAST:
-    WlState.menu_x = WlState.surface_width - WlState.menu_width + offset_x;
-    WlState.menu_y = WlState.surface_height - WlState.menu_height + offset_y;
-    break;
-  case WL_SOUTH:
-    WlState.menu_x =
-        (WlState.surface_width - WlState.menu_width) / 2 + offset_x;
-    WlState.menu_y = WlState.surface_height - WlState.menu_height + offset_y;
-    break;
-  case WL_SOUTH_WEST:
-    WlState.menu_x = offset_x;
-    WlState.menu_y = WlState.surface_height - WlState.menu_height + offset_y;
-    break;
-  case WL_WEST:
-    WlState.menu_x = offset_x;
-    WlState.menu_y =
-        (WlState.surface_height - WlState.menu_height) / 2 + offset_y;
-    break;
-  case WL_CENTER:
-  default:
-    WlState.menu_x =
-        (WlState.surface_width - WlState.menu_width) / 2 + offset_x;
-    WlState.menu_y =
-        (WlState.surface_height - WlState.menu_height) / 2 + offset_y;
-    break;
-  }
+  WlState.menu_x = align_axis(WlState.surface_width, WlState.menu_width, loc,
+                              anchor, WL_WEST, WL_EAST) +
+                   offset_x;
+  WlState.menu_y = align_axis(WlState.surface_height, WlState.menu_height, loc,
+                              anchor, WL_NORTH, WL_SOUTH) +
+                   offset_y;
 
   /* Click-capture is limited to the current output. If the menu is larger than
    * the output and visually overflows onto another output, the overflowed area
