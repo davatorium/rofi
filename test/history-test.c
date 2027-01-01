@@ -31,7 +31,9 @@
 #include <assert.h>
 #include <glib.h>
 #include <history.h>
+#include <signal.h>
 #include <string.h>
+#include <sys/resource.h>
 
 static unsigned int test = 0;
 
@@ -117,9 +119,65 @@ static void history_test ( void )
     unlink ( file );
 }
 
+static void history_disk_full_test ( void )
+{
+    unlink ( file );
+
+    for ( unsigned int in = 0; in < 10; in++ ) {
+        char *p = g_strdup_printf ( "aap%u", in );
+        history_set ( file, p );
+        g_free ( p );
+    }
+
+    char     *before = NULL;
+    gboolean read_ok = g_file_get_contents ( file, &before, NULL, NULL );
+    TASSERT ( read_ok );
+
+    // Simulate a full disk: writes past a few bytes fail with EFBIG.
+    struct rlimit old_limit;
+    int           ret = getrlimit ( RLIMIT_FSIZE, &old_limit );
+    TASSERT ( ret == 0 );
+    struct rlimit limit = old_limit;
+    limit.rlim_cur = 16;
+    void ( *old_handler )( int ) = signal ( SIGXFSZ, SIG_IGN );
+    ret = setrlimit ( RLIMIT_FSIZE, &limit );
+    TASSERT ( ret == 0 );
+
+    history_set ( file, "noot" );
+    history_remove ( file, "aap3" );
+
+    ret = setrlimit ( RLIMIT_FSIZE, &old_limit );
+    TASSERT ( ret == 0 );
+    signal ( SIGXFSZ, old_handler );
+
+    // The existing history should be left untouched.
+    char *after = NULL;
+    read_ok = g_file_get_contents ( file, &after, NULL, NULL );
+    TASSERT ( read_ok );
+    TASSERT ( g_strcmp0 ( before, after ) == 0 );
+    g_free ( before );
+    g_free ( after );
+
+    unsigned int length = 0;
+    char         **retv = history_get_list ( file, &length );
+
+    TASSERT ( retv != NULL );
+    TASSERT ( length == 10 );
+    for ( unsigned int in = 0; in < 10; in++ ) {
+        char *p = g_strdup_printf ( "aap%u", in );
+        TASSERT ( g_strv_contains ( (const char * const *) retv, p ) );
+        g_free ( p );
+    }
+
+    g_strfreev ( retv );
+
+    unlink ( file );
+}
+
 int main ( G_GNUC_UNUSED int argc, G_GNUC_UNUSED char **argv )
 {
     history_test ();
+    history_disk_full_test ();
 
     return 0;
 }
